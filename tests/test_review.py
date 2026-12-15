@@ -154,3 +154,8 @@ def test_audit_precision_is_none_before_labelling() -> None:
 def test_audit_precision_rejects_unknown_labels() -> None:
     with pytest.raises(ValueError, match="corect"):
         audit_precision([{"stratum": "s", "label": "corect"}])
+
+
+def test_audit_precision_ignores_spaces_around_labels() -> None:
+    result = audit_precision([{"stratum": "s", "label": " correct "}])
+    assert result["precision"] == 1.0 and result["labels"] == {"correct": 1}
