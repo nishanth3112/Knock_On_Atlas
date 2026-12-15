@@ -73,6 +73,7 @@ The switch also turns itself off when its time passes, so forgetting is safe.
 ### Deploying
 
 - **Code:** every merge to `main` that passes CI deploys. The workflow packages one zip, uploads it, updates all four functions, publishes a version of each, moves each `live` alias, then runs the smoke test. To deploy again without a code change (for example after a Terraform change to a function's settings), run the **deploy** workflow from the Actions tab, or `gh workflow run deploy.yml --ref main`.
+- **Schema:** a merge that adds a file under `src/knock_on_atlas/db/migrations/` needs it applied to Neon before the merge, or the deployed code fails on the missing columns. Set `DATABASE_URL` to Neon's direct (not pooled) connection string and run `uv run python scripts/migrate.py`; the pooler breaks the prepared statements psycopg makes for repeated queries.
 - **Infrastructure:** `cd infra/terraform`, then `terraform plan -out tf.plan`. Read the plan and `terraform apply tf.plan`. State is local: copy `terraform.tfstate` somewhere safe after every apply.
 
 ### Rolling back
