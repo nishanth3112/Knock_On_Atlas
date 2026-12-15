@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import psycopg
 
 from knock_on_atlas.db.migrate import migrate
-from knock_on_atlas.workflow.analyses import publish, run_costs
+from knock_on_atlas.workflow.analyses import latency, publish, run_costs
 
 JOB = {"hub_cik": "0000037996", "accession": "0000037996-25-000238"}
 
@@ -42,3 +42,46 @@ def test_each_runs_spend_is_reported_with_its_jev_cost(db: psycopg.Connection) -
     assert (
         costs[unpriced]["jev_input_tokens"] == 0 and costs[unpriced]["llm_calls"] == 0
     )
+
+
+def started(db: psycopg.Connection, seconds: float, user_id: int | None = 1) -> str:
+    """A published run started through the API `seconds` before it was published."""
+    run = str(uuid.uuid4())
+    db.execute(
+        "INSERT INTO analyses (id, user_id, input, status, created_at, completed_at)"
+        " VALUES (%s, %s, '{}', 'published', now() - make_interval(secs => %s), now())",
+        (run, user_id, seconds),
+    )
+    return run
+
+
+def test_latency_splits_auto_published_from_reviewed_runs(
+    db: psycopg.Connection,
+) -> None:
+    migrate(db)
+    for seconds in range(1, 21):
+        started(db, seconds)
+    reviewed = started(db, 3600)
+    db.execute(
+        "INSERT INTO human_reviews (analysis_id, reviewer_id, decision)"
+        " VALUES (%s, 2, 'approved')",
+        (reviewed,),
+    )
+    started(db, 9999, user_id=None)  # a CLI run, never queued: not counted
+    publish(db, str(uuid.uuid4()), JOB, "paused")  # not finished: not counted
+
+    result = latency(db, datetime(2000, 1, 1, tzinfo=UTC))
+    auto = result["auto_published"]
+    assert auto["n"] == 20 and auto["p50_s"] == 10.5
+    assert auto["p95_s"] == 19.05
+    # Too few reviewed runs for a p95.
+    assert result["reviewed"] == {"n": 1, "p50_s": 3600.0, "p95_s": None}
+
+
+def test_latency_is_empty_before_any_runs(db: psycopg.Connection) -> None:
+    migrate(db)
+    empty = {"n": 0, "p50_s": None, "p95_s": None}
+    assert latency(db, datetime(2000, 1, 1, tzinfo=UTC)) == {
+        "auto_published": empty,
+        "reviewed": empty,
+    }
