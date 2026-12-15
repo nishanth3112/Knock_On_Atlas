@@ -12,6 +12,7 @@ from knock_on_atlas.graph_store.resolve import Hub
 from knock_on_atlas.graph_store.review import (
     AUDIT_LABELS,
     EdgeView,
+    audit_precision,
     audit_sample,
     list_edges,
     set_status,
@@ -127,3 +128,29 @@ def test_audit_csv_has_an_empty_label_column(tmp_path: Path) -> None:
     assert [r["edge_id"] for r in rows] == ["0", "1"]
     assert rows[0]["label"] == "" and rows[0]["stratum"] == "alias_exact/1.00"
     assert "correct" in AUDIT_LABELS
+
+
+def test_audit_precision_counts_correct_over_labelled(tmp_path: Path) -> None:
+    out = tmp_path / "audit.csv"
+    write_audit_csv(out, EDGES[:3] + EDGES[-1:])
+    rows = list(csv.DictReader(out.open()))
+    for row, label in zip(rows, ["correct", "stale", "", "correct"], strict=True):
+        row["label"] = label
+    result = audit_precision(rows)
+    assert result["labelled"] == 3 and result["rows"] == 4
+    assert result["precision"] == round(2 / 3, 4)
+    assert result["by_stratum"]["alias_exact/1.00"] == {
+        "labelled": 2,
+        "correct": 1,
+        "precision": 0.5,
+    }
+    assert result["labels"] == {"correct": 2, "stale": 1}
+
+
+def test_audit_precision_is_none_before_labelling() -> None:
+    assert audit_precision([{"stratum": "s", "label": ""}])["precision"] is None
+
+
+def test_audit_precision_rejects_unknown_labels() -> None:
+    with pytest.raises(ValueError, match="corect"):
+        audit_precision([{"stratum": "s", "label": "corect"}])
