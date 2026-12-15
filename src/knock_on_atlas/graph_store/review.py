@@ -144,7 +144,8 @@ def write_audit_csv(path: Path, edges: list[EdgeView]) -> None:
 def audit_precision(rows: list[dict[str, str]]) -> dict[str, Any]:
     """Edge precision from a labelled audit CSV: correct / labelled, overall and per
     stratum. Unlabelled rows are counted but not scored."""
-    labelled = [r for r in rows if r["label"].strip()]
+    # Spreadsheets keep stray spaces around hand-typed labels.
+    labelled = [{**r, "label": r["label"].strip()} for r in rows if r["label"].strip()]
     unknown = {r["label"] for r in labelled} - set(AUDIT_LABELS)
     if unknown:
         raise ValueError(f"unknown audit labels: {sorted(unknown)}")
