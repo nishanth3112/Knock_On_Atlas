@@ -1,9 +1,9 @@
-"""Trigger -> published brief: seconds from an analyst starting a run (the API's
-queued row) to its published brief, p50 and p95 (p95 only from 20 runs).
+"""Trigger -> brief: seconds from an analyst starting a published run (the API's
+queued row) to its brief, p50 and p95 (p95 only from 20 runs).
 
-Auto-published runs measure the machine alone; runs a reviewer approved are
-reported apart, as they include the reviewer's wait. Writes
-evals/reports/latency_<UTC timestamp>.json.
+The brief is ready when the run publishes or first pauses for a reviewer, so a
+reviewer's wait isn't counted. Auto-published and reviewed runs are reported apart.
+Writes evals/reports/latency_<UTC timestamp>.json.
 
 Usage: uv run python scripts/measure_latency.py [--since 2026-12-01]
 """
