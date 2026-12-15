@@ -116,7 +116,7 @@ uv run python scripts/fetch_sections.py       # 10-K / 10-Q sections, chunked
 uv run python scripts/build_index.py          # embeddings + BM25 index (slow on CPU)
 uv run python scripts/load_events.py          # the inbox's 8-Ks
 uv run python scripts/backfill_prices.py      # daily closes (needs TWELVEDATA_API_KEY)
-uv run python scripts/refresh_event_studies.py
+uv run python scripts/refresh_event_studies.py  # also needs TWELVEDATA_API_KEY
 uv run python scripts/create_user.py you@example.com reviewer
 ```
 
@@ -134,7 +134,17 @@ uv run python scripts/run_analysis.py 0000037996 0000037996-25-000238   # one ru
 uv run python scripts/search.py "Walmart share of net sales" --cik 0001278027 --as-of 2026-06-30
 uv run pytest && uv run ruff check . && uv run mypy src                 # backend checks
 cd web && npm run lint && npm test && npm run build                      # web checks
-EVAL_REPORT=evals/reports uv run pytest tests/test_evals.py tests/test_evals_gate.py   # eval report
+```
+
+Reproduce the results table (the data scripts above write the graph, index and event-study files):
+
+```bash
+uv run python scripts/eval_retrieval.py                                 # retrieval recall
+EVAL_REPORT=evals/reports uv run pytest tests/test_evals.py tests/test_evals_gate.py   # eval suite
+DURABILITY_REPORT=evals/durability uv run pytest tests/test_durability.py              # crash recovery
+uv run python scripts/sample_edge_audit.py                              # draw the edge audit, then label it
+uv run python scripts/measure_edge_audit.py evals/edge_audit/<file>.csv # edge precision
+uv run python scripts/measure_latency.py --since <YYYY-MM-DD>           # trigger -> published brief
 ```
 
 `JEV_ROUTE=off` skips Jev: close name matches go to review, and every analysis pauses for a reviewer. Tests never call Jev or any network service; every external service has a fake.
