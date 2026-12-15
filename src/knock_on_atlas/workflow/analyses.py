@@ -73,3 +73,36 @@ def run_costs(conn: psycopg.Connection, since: datetime) -> list[dict[str, Any]]
             }
         )
     return runs
+
+
+# Below this many runs a p95 is mostly noise, so none is reported.
+MIN_RUNS_FOR_P95 = 20
+
+
+def latency(conn: psycopg.Connection, since: datetime) -> dict[str, dict[str, Any]]:
+    """Seconds from an analyst starting a run to its published brief, p50 and p95.
+
+    Only runs started through the API count (a CLI run's row is written at publish).
+    Runs a reviewer approved are kept apart: their time includes the reviewer's wait.
+    """
+    rows = conn.execute(
+        "SELECT r.analysis_id IS NOT NULL, count(*),"
+        " percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds),"
+        " percentile_cont(0.95) WITHIN GROUP (ORDER BY seconds)"
+        " FROM (SELECT id, extract(epoch FROM completed_at - created_at) AS seconds"
+        "   FROM analyses WHERE status = 'published' AND user_id IS NOT NULL"
+        "   AND completed_at IS NOT NULL AND created_at >= %s) a"
+        " LEFT JOIN human_reviews r ON r.analysis_id = a.id GROUP BY 1",
+        (since,),
+    ).fetchall()
+    result = {
+        name: {"n": 0, "p50_s": None, "p95_s": None}
+        for name in ("auto_published", "reviewed")
+    }
+    for reviewed, n, p50, p95 in rows:
+        result["reviewed" if reviewed else "auto_published"] = {
+            "n": n,
+            "p50_s": round(p50, 2),
+            "p95_s": round(p95, 2) if n >= MIN_RUNS_FOR_P95 else None,
+        }
+    return result

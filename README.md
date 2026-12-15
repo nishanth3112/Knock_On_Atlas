@@ -81,13 +81,13 @@ Every number here comes from the file next to it. Anything not yet measured says
 | What | Result | Source |
 |---|---|---|
 | Supplier graph | 115 edges across 17 hub customers: 91 approved, 24 pending review; 9 are supplier-to-supplier (second hops) | `evals/edge_load/2026-11-03T0237Z.json` |
-| Edge precision | TBD: the stratified audit sample is drawn and waiting for hand labels | `evals/edge_audit/2026-11-03T0240Z.csv` |
+| Edge precision | TBD: all 91 approved edges are drawn for the audit and waiting for hand labels; `scripts/measure_edge_audit.py` scores them | `evals/edge_audit/2026-11-03T0240Z.csv` |
 | Evidence corpus | 28,673 chunks from 381 filings of 99 companies; database 242.3 MB | `evals/index/2026-11-03T0235Z.json` |
 | Retrieval, 20 labelled queries | recall@10: BM25 0.6692, dense 0.7158, hybrid 0.6817 | `evals/reports/retrieval_2026-11-03T0409Z.json` |
 | Event studies | 62 eval 8-Ks, all with a full estimation window; 302 studies, 288 complete | `evals/event_study/2026-11-03T0523Z.json` |
 | Crash recovery | 9 crash points, each resumed to the same brief (resume rate 1.0); 0 duplicate briefs; p95 checkpoint 17,014 bytes, written in 27.5 ms on DynamoDB Local | `evals/durability/2026-11-07T2318Z.json` |
 | Eval suite (37 cases) | 37/37 passed; injection 5/5; citations 21/21; exposure numbers 31/31; escalation precision and recall 24/24 | `evals/reports/agent_2026-11-17T0835Z.json` |
-| Trigger → published brief | TBD: needs at least 20 live runs on the deployed stack | — |
+| Trigger → published brief | TBD: needs at least 20 live runs on the deployed stack; `scripts/measure_latency.py` measures from the analyst starting a run to the published brief | — |
 
 What these numbers do and don't say:
 - **The eval suite measures the system around the model, not the model.** Chat models are scripted, often as the worst model would behave: following text injected into an 8-K, inflating a share, calling a tool it doesn't have. The suite checks that triage, the tool allowlist, fixed arguments, the verifier, the risk gate, budgets and the brief checks hold. CI fails on any case regression and on the aggregate thresholds; a pull request that removed the tool allowlist check failed CI.
@@ -102,7 +102,7 @@ You need [uv](https://docs.astral.sh/uv/), Docker, Node 26 and a descriptive SEC
 git clone https://github.com/nishanth3112/Knock_On_Atlas.git && cd Knock_On_Atlas
 uv sync
 docker compose up -d                 # Postgres 17 + pgvector, DynamoDB Local
-cp .env.example .env                 # set SEC_USER_AGENT and a 32+ character JWT_SECRET
+cp .env.example .env                 # set SEC_USER_AGENT, a 32+ character JWT_SECRET, and JEV_ROUTE=off without a Jev key
 uv run python scripts/migrate.py
 ```
 
