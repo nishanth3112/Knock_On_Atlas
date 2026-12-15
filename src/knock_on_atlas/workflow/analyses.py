@@ -22,10 +22,12 @@ def publish(
     the same analysis_id never gets a second brief.
     """
     row = conn.execute(
-        "INSERT INTO analyses (id, input, status, result, completed_at)"
-        " VALUES (%s, %s, %s, %s, CASE WHEN %s = 'paused' THEN NULL ELSE now() END)"
+        "INSERT INTO analyses (id, input, status, result, completed_at, paused_at)"
+        " VALUES (%s, %s, %s, %s, CASE WHEN %s = 'paused' THEN NULL ELSE now() END,"
+        " CASE WHEN %s = 'paused' THEN now() END)"
         " ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status,"
-        " result = EXCLUDED.result, completed_at = EXCLUDED.completed_at"
+        " result = EXCLUDED.result, completed_at = EXCLUDED.completed_at,"
+        " paused_at = COALESCE(analyses.paused_at, EXCLUDED.paused_at)"
         " WHERE analyses.status <> 'published'"
         " RETURNING id",
         (
@@ -33,6 +35,7 @@ def publish(
             Jsonb(input),
             status,
             Jsonb(result) if result is not None else None,
+            status,
             status,
         ),
     ).fetchone()
@@ -80,16 +83,18 @@ MIN_RUNS_FOR_P95 = 20
 
 
 def latency(conn: psycopg.Connection, since: datetime) -> dict[str, dict[str, Any]]:
-    """Seconds from an analyst starting a run to its published brief, p50 and p95.
+    """Seconds from an analyst starting a published run to its brief, p50 and p95.
 
+    The brief is ready when the run publishes, or when it first pauses for a reviewer:
+    the approval's wait isn't the machine's time. Reviewed runs are reported apart.
     Only runs started through the API count (a CLI run's row is written at publish).
-    Runs a reviewer approved are kept apart: their time includes the reviewer's wait.
     """
     rows = conn.execute(
         "SELECT r.analysis_id IS NOT NULL, count(*),"
         " percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds),"
         " percentile_cont(0.95) WITHIN GROUP (ORDER BY seconds)"
-        " FROM (SELECT id, extract(epoch FROM completed_at - created_at) AS seconds"
+        " FROM (SELECT id,"
+        " extract(epoch FROM coalesce(paused_at, completed_at) - created_at) AS seconds"
         "   FROM analyses WHERE status = 'published' AND user_id IS NOT NULL"
         "   AND completed_at IS NOT NULL AND created_at >= %s) a"
         " LEFT JOIN human_reviews r ON r.analysis_id = a.id GROUP BY 1",

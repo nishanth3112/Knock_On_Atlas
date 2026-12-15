@@ -87,7 +87,7 @@ Every number here comes from the file next to it. Anything not yet measured says
 | Event studies | 62 eval 8-Ks, all with a full estimation window; 302 studies, 288 complete | `evals/event_study/2026-11-03T0523Z.json` |
 | Crash recovery | 9 crash points, each resumed to the same brief (resume rate 1.0); 0 duplicate briefs; p95 checkpoint 17,014 bytes, written in 27.5 ms on DynamoDB Local | `evals/durability/2026-11-07T2318Z.json` |
 | Eval suite (37 cases) | 37/37 passed; injection 5/5; citations 21/21; exposure numbers 31/31; escalation precision and recall 24/24 | `evals/reports/agent_2026-11-17T0835Z.json` |
-| Trigger → published brief | TBD: needs at least 20 live runs on the deployed stack; `scripts/measure_latency.py` measures from the analyst starting a run to the published brief | — |
+| Trigger → published brief | TBD: needs at least 20 live runs on the deployed stack; `scripts/measure_latency.py` measures from the analyst starting a run to its brief: published, or ready for a reviewer, so approval time isn't counted | — |
 
 What these numbers do and don't say:
 - **The eval suite measures the system around the model, not the model.** Chat models are scripted, often as the worst model would behave: following text injected into an 8-K, inflating a share, calling a tool it doesn't have. The suite checks that triage, the tool allowlist, fixed arguments, the verifier, the risk gate, budgets and the brief checks hold. CI fails on any case regression and on the aggregate thresholds; a pull request that removed the tool allowlist check failed CI.
@@ -144,7 +144,7 @@ EVAL_REPORT=evals/reports uv run pytest tests/test_evals.py tests/test_evals_gat
 DURABILITY_REPORT=evals/durability uv run pytest tests/test_durability.py              # crash recovery
 uv run python scripts/sample_edge_audit.py                              # draw the edge audit, then label it
 uv run python scripts/measure_edge_audit.py evals/edge_audit/<file>.csv # edge precision
-uv run python scripts/measure_latency.py --since <YYYY-MM-DD>           # trigger -> published brief
+uv run python scripts/measure_latency.py --since <YYYY-MM-DD>           # trigger -> brief
 ```
 
 `JEV_ROUTE=off` skips Jev: close name matches go to review, and every analysis pauses for a reviewer. Tests never call Jev or any network service; every external service has a fake.

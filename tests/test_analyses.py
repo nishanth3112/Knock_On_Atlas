@@ -44,13 +44,21 @@ def test_each_runs_spend_is_reported_with_its_jev_cost(db: psycopg.Connection) -
     )
 
 
-def started(db: psycopg.Connection, seconds: float, user_id: int | None = 1) -> str:
-    """A published run started through the API `seconds` before it was published."""
+def started(
+    db: psycopg.Connection,
+    seconds: float,
+    user_id: int | None = 1,
+    paused_after: float | None = None,
+) -> str:
+    """A published run started through the API `seconds` before it was published,
+    paused for a reviewer `paused_after` seconds after it started."""
     run = str(uuid.uuid4())
     db.execute(
-        "INSERT INTO analyses (id, user_id, input, status, created_at, completed_at)"
-        " VALUES (%s, %s, '{}', 'published', now() - make_interval(secs => %s), now())",
-        (run, user_id, seconds),
+        "INSERT INTO analyses"
+        " (id, user_id, input, status, created_at, paused_at, completed_at)"
+        " SELECT %s, %s, '{}', 'published', start, start + make_interval(secs => %s),"
+        " now() FROM (SELECT now() - make_interval(secs => %s) AS start) s",
+        (run, user_id, paused_after, seconds),
     )
     return run
 
@@ -61,7 +69,8 @@ def test_latency_splits_auto_published_from_reviewed_runs(
     migrate(db)
     for seconds in range(1, 21):
         started(db, seconds)
-    reviewed = started(db, 3600)
+    # Approved an hour later; the machine was done after 30 s.
+    reviewed = started(db, 3600, paused_after=30)
     db.execute(
         "INSERT INTO human_reviews (analysis_id, reviewer_id, decision)"
         " VALUES (%s, 2, 'approved')",
@@ -75,7 +84,7 @@ def test_latency_splits_auto_published_from_reviewed_runs(
     assert auto["n"] == 20 and auto["p50_s"] == 10.5
     assert auto["p95_s"] == 19.05
     # Too few reviewed runs for a p95.
-    assert result["reviewed"] == {"n": 1, "p50_s": 3600.0, "p95_s": None}
+    assert result["reviewed"] == {"n": 1, "p50_s": 30.0, "p95_s": None}
 
 
 def test_latency_is_empty_before_any_runs(db: psycopg.Connection) -> None:
@@ -85,3 +94,18 @@ def test_latency_is_empty_before_any_runs(db: psycopg.Connection) -> None:
         "auto_published": empty,
         "reviewed": empty,
     }
+
+
+def test_pausing_records_when_the_brief_was_ready(db: psycopg.Connection) -> None:
+    migrate(db)
+    run = str(uuid.uuid4())
+    publish(db, run, JOB, "paused")
+    publish(db, run, JOB, "paused")  # a redelivered job doesn't move it
+    query = "SELECT paused_at FROM analyses WHERE id = %s"
+    first = db.execute(query, (run,)).fetchone()
+    publish(db, run, JOB, "published", {"headline": "approved"})
+    row = db.execute(
+        "SELECT paused_at, completed_at FROM analyses WHERE id = %s", (run,)
+    ).fetchone()
+    assert first is not None and row is not None
+    assert row[0] == first[0] and row[0] <= row[1]
