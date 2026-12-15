@@ -154,7 +154,7 @@ uv run python scripts/measure_latency.py --since <YYYY-MM-DD>           # trigge
 The day-to-day operations and the interview demo are in [docs/runbook.md](docs/runbook.md). First-time setup:
 
 1. **Accounts:** an AWS account (Free plan), a Neon project in `us-east-1` with `CREATE EXTENSION vector;`, a Groq API key.
-2. **Data:** copy the local database into Neon, leaving out local users and runs. Create an analyst and a reviewer there with `scripts/create_user.py`.
+2. **Data:** run `scripts/migrate.py` on the local database, then copy it into Neon, leaving out local users and runs. Create an analyst and a reviewer there with `scripts/create_user.py`.
 3. **Secrets:** create these in SSM Parameter Store (SecureString unless noted):
    - `/koa/prod/DATABASE_URL`: Neon's pooled connection string;
    - `/koa/prod/GROQ_API_KEY`, `/koa/prod/TWELVEDATA_API_KEY`;
