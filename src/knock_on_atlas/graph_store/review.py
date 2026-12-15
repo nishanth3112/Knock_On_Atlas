@@ -1,8 +1,10 @@
 import csv
 import random
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import psycopg
 
@@ -137,3 +139,30 @@ def write_audit_csv(path: Path, edges: list[EdgeView]) -> None:
                     "",
                 ]
             )
+
+
+def audit_precision(rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Edge precision from a labelled audit CSV: correct / labelled, overall and per
+    stratum. Unlabelled rows are counted but not scored."""
+    labelled = [r for r in rows if r["label"].strip()]
+    unknown = {r["label"] for r in labelled} - set(AUDIT_LABELS)
+    if unknown:
+        raise ValueError(f"unknown audit labels: {sorted(unknown)}")
+
+    def score(group: list[dict[str, str]]) -> dict[str, Any]:
+        correct = sum(r["label"] == "correct" for r in group)
+        return {
+            "labelled": len(group),
+            "correct": correct,
+            "precision": round(correct / len(group), 4) if group else None,
+        }
+
+    by_stratum: dict[str, list[dict[str, str]]] = {}
+    for r in labelled:
+        by_stratum.setdefault(r["stratum"], []).append(r)
+    return {
+        "rows": len(rows),
+        **score(labelled),
+        "labels": dict(Counter(r["label"] for r in labelled)),
+        "by_stratum": {s: score(g) for s, g in sorted(by_stratum.items())},
+    }
