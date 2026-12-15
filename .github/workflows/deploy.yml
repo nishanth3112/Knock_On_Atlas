@@ -18,8 +18,10 @@ concurrency:
 
 jobs:
   deploy:
-    # A ci run on main that passed, or a manual run from main.
+    # A ci run on main that passed, or a manual run from main; skipped until the
+    # AWS setup has added the AWS_ROLE_ARN repository variable.
     if: >-
+      vars.AWS_ROLE_ARN != '' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
