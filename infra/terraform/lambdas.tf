@@ -128,27 +128,10 @@ resource "aws_lambda_function_url" "mcp" {
   authorization_type = "NONE" # fastmcp checks the worker's JWT (aud koa-mcp)
 }
 
-# A NONE function URL needs both statements; InvokedViaFunctionUrl keeps the second
-# from allowing any other way of invoking the function.
-resource "aws_lambda_permission" "url" {
-  for_each               = toset(["api", "mcp"])
-  statement_id           = "FunctionUrlPublic"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.fn[each.key].function_name
-  qualifier              = aws_lambda_alias.live[each.key].name
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-resource "aws_lambda_permission" "url_invoke" {
-  for_each                 = toset(["api", "mcp"])
-  statement_id             = "FunctionUrlInvoke"
-  action                   = "lambda:InvokeFunction"
-  function_name            = aws_lambda_function.fn[each.key].function_name
-  qualifier                = aws_lambda_alias.live[each.key].name
-  principal                = "*"
-  invoked_via_function_url = true
-}
+# No aws_lambda_permission for the URLs: for a NONE URL the provider (6.73, locked) adds
+# both statements itself, FunctionURLAllowPublicAccess and FunctionURLAllowInvokeAction
+# (the latter only via the URL). They aren't in state, so plan won't show them drifting.
+# Our own copies raced them and failed the first apply (409).
 
 # The worker reads the MCP URL from SSM: referencing the function URL directly in its
 # environment would make the functions depend on themselves.
