@@ -4,7 +4,8 @@ output "api_url" {
 }
 
 output "mcp_url" {
-  value = aws_ssm_parameter.mcp_url.value
+  # The parameter's value is always marked sensitive, so output what it was built from.
+  value = "${aws_lambda_function_url.mcp.function_url}mcp"
 }
 
 output "artifacts_bucket" {
