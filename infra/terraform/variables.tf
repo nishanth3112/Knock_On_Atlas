@@ -12,7 +12,7 @@ variable "ssm_prefix" {
 variable "allowed_origin" {
   description = "The UI's origin, the only one the API's function URL answers in browsers (aws-guide section 9)."
   type        = string
-  default     = "http://localhost:5173"
+  default     = "https://knock-on-atlas.vercel.app" # no trailing slash: browsers send none
 }
 
 variable "jev_route" {
