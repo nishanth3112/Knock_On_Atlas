@@ -124,6 +124,7 @@ Rotating `JWT_SECRET` signs every user out. `MCP_JWT_SECRET` must change in one 
 |---|---|---|
 | Browser shows a CORS error | `allowed_origin` doesn't exactly match the Vercel URL | Set it in Terraform and apply |
 | `prepared statement does not exist` | A connection opened without `prepare_threshold=None` through Neon's pooler | Every connection in `src/` sets it; check any new code path |
+| Deploy fails at the AWS credentials step: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The OIDC subject GitHub sends doesn't match the deploy role's trust policy (the repo uses GitHub's immutable subject, with owner and repo IDs) | Compare `gh api repos/OWNER/NAME/actions/oidc/customization/sub` with `github_repo` in Terraform, then apply |
 | `missing SSM parameters` at cold start | A parameter a function needs doesn't exist | Create it; the error names it |
 | `AccessDenied` creating a resource | Not available on the AWS Free plan | Use an always-free alternative |
 | Groq 429 errors | Free-tier rate or daily token limit | Wait, or run fewer live analyses that day |
