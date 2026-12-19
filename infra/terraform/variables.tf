@@ -12,7 +12,7 @@ variable "ssm_prefix" {
 variable "allowed_origin" {
   description = "The UI's origin, the only one the API's function URL answers in browsers (aws-guide section 9)."
   type        = string
-  default     = "http://localhost:5173"
+  default     = "https://knock-on-atlas.vercel.app" # no trailing slash: browsers send none
 }
 
 variable "jev_route" {
@@ -32,7 +32,10 @@ variable "with_logfire" {
 }
 
 variable "github_repo" {
-  description = "owner/name; IAM compares the OIDC subject case-sensitively."
+  # The repo uses GitHub's immutable OIDC subject: owner@owner_id/name@repo_id, from
+  # `gh api repos/OWNER/NAME/actions/oidc/customization/sub` (sub_claim_prefix without
+  # its leading "repo:", which github.tf adds).
+  description = "The OIDC subject's repo part; IAM compares it case-sensitively."
   type        = string
-  default     = "nishanth3112/Knock_On_Atlas"
+  default     = "nishanth3112@104993734/Knock_On_Atlas@1406526174"
 }

@@ -23,8 +23,9 @@ OLLAMA_MODEL = "qwen3:8b"
 OLLAMA_NUM_CTX = 8192
 # Groq's free tier; both support tool calls (console.groq.com/docs/tool-use). The
 # small model writes the planner's queries, the large one the analysis and brief.
-GROQ_SMALL = "llama-3.1-8b-instant"
-GROQ_LARGE = "llama-3.3-70b-versatile"
+# Groq retired the llama 3.x ids (404 model_not_found on the first live run).
+GROQ_SMALL = "openai/gpt-oss-20b"
+GROQ_LARGE = "openai/gpt-oss-120b"
 # A 429 on the free tier clears within seconds; retry instead of failing the run.
 GROQ_RETRIES = 4
 
@@ -68,6 +69,8 @@ def groq_models(settings: Settings) -> Models:
             temperature=0,
             max_retries=GROQ_RETRIES,
             timeout=timeout,
+            # Reasoning models: their thinking counts against the 25k-token budget.
+            reasoning_effort="low",
         )
 
     large = chat(GROQ_LARGE)
